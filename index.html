@@ -3,26 +3,152 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alien Night — Welcome</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>Alien Night</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: #f6ecff;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(168, 85, 247, 0.28) 0%, transparent 42%),
+        radial-gradient(circle at 82% 76%, rgba(255, 145, 77, 0.22) 0%, transparent 40%),
+        linear-gradient(135deg, #10061f 0%, #090314 55%, #160721 100%);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(2px 2px at 12% 28%, rgba(255, 238, 255, 0.85), transparent),
+        radial-gradient(1.5px 1.5px at 26% 74%, rgba(255, 196, 120, 0.75), transparent),
+        radial-gradient(2px 2px at 44% 18%, rgba(208, 162, 255, 0.8), transparent),
+        radial-gradient(1.5px 1.5px at 63% 62%, rgba(255, 255, 255, 0.7), transparent),
+        radial-gradient(2px 2px at 78% 24%, rgba(255, 166, 102, 0.8), transparent),
+        radial-gradient(1.5px 1.5px at 88% 82%, rgba(216, 180, 254, 0.8), transparent),
+        radial-gradient(1px 1px at 34% 46%, rgba(255, 255, 255, 0.6), transparent),
+        radial-gradient(1.5px 1.5px at 72% 48%, rgba(255, 210, 150, 0.65), transparent);
+      pointer-events: none;
+    }
+
+    .front-card {
+      position: relative;
+      z-index: 1;
+      width: min(92vw, 620px);
+      padding: 54px 40px 46px;
+      text-align: center;
+      border-radius: 22px;
+      background: rgba(20, 10, 36, 0.78);
+      border: 1.5px solid rgba(192, 132, 252, 0.38);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        0 0 42px rgba(168, 85, 247, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+    }
+
+    .badge {
+      display: inline-block;
+      margin-bottom: 18px;
+      padding: 6px 16px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #ffbe73;
+      background: rgba(255, 145, 77, 0.14);
+      border: 1px solid rgba(255, 179, 102, 0.4);
+      border-radius: 999px;
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 6vw, 4rem);
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      margin-bottom: 14px;
+      background: linear-gradient(90deg, #e8b9ff 0%, #c084fc 45%, #ff9b54 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 28px rgba(192, 132, 252, 0.3);
+    }
+
+    .tagline {
+      max-width: 440px;
+      margin: 0 auto 30px;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: #cbb8e0;
+    }
+
+    .start-btn {
+      display: inline-block;
+      padding: 15px 44px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      text-decoration: none;
+      color: #160721;
+      background: linear-gradient(135deg, #ffbe73 0%, #ff7b54 55%, #d946ef 100%);
+      border-radius: 12px;
+      box-shadow:
+        0 8px 28px rgba(255, 123, 84, 0.42),
+        0 0 20px rgba(217, 70, 239, 0.28);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-3px) scale(1.03);
+      filter: brightness(1.08);
+      box-shadow:
+        0 12px 34px rgba(255, 123, 84, 0.58),
+        0 0 28px rgba(217, 70, 239, 0.45);
+    }
+
+    .controls-strip {
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(192, 132, 252, 0.18);
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      color: #a992c4;
+    }
+
+    .controls-strip strong {
+      color: #ffbe73;
+    }
+  </style>
 </head>
-<body class="front-body">
+<body>
+  <div class="stars"></div>
+
   <main class="front-card">
-    <p class="front-tag">DARK NIGHT SURVIVAL</p>
-    <h1 class="front-title">ALIEN NIGHT</h1>
-    <p class="front-desc">
-      Survive waves of bioluminescent aliens on a dark abandoned outpost.
-      Manage your limited ammo, toggle the outpost light barrier, and reach
-      the extraction zone before time runs out.
+    <div class="badge">Night Survival • 2D Action</div>
+    <h1>ALIEN NIGHT</h1>
+    <p class="tagline">
+      Stranded on a hostile alien world. Fight through the waves, manage your ammo, activate the outpost barrier, and reach extraction before dawn.
     </p>
+    <a href="game.html" class="start-btn">START GAME</a>
 
-    <div class="front-controls">
-      <div><strong>WASD / Arrows</strong><span>Move</span></div>
-      <div><strong>Mouse + Click / Space</strong><span>Aim &amp; Fire</span></div>
-      <div><strong>E</strong><span>Toggle Light Barrier</span></div>
+    <div class="controls-strip">
+      <span><strong>WASD / Arrows</strong> Move</span>
+      <span><strong>Mouse</strong> Aim</span>
+      <span><strong>Click / Space</strong> Fire</span>
+      <span><strong>E</strong> Barrier</span>
     </div>
-
-    <a href="game.html" class="btn front-start-btn">START GAME</a>
   </main>
 </body>
 </html>
