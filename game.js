@@ -32,8 +32,12 @@ const mouse = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 };
 const player = {
   x: CANVAS_WIDTH / 2,
   y: CANVAS_HEIGHT / 2,
+  vx: 0,
+  vy: 0,
   radius: 15,
-  speed: 240,
+  speed: 260,
+  accel: 1800,
+  friction: 1400,
   hp: 100,
   maxHp: 100,
   angle: 0,
@@ -149,11 +153,22 @@ function createSpores(count) {
 
 // --- Event Listeners ---
 window.addEventListener("keydown", (e) => {
-  keys[e.key.toLowerCase()] = true;
+  const key = e.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+    e.preventDefault();
+  }
+  keys[key] = true;
 });
 
 window.addEventListener("keyup", (e) => {
   keys[e.key.toLowerCase()] = false;
+});
+
+// Clear stuck keys if the browser tab loses focus
+window.addEventListener("blur", () => {
+  for (const key in keys) {
+    keys[key] = false;
+  }
 });
 
 canvas.addEventListener("mousemove", (e) => {
@@ -180,7 +195,10 @@ function startGame() {
   spawnTimer = 0;
   player.x = CANVAS_WIDTH / 2;
   player.y = CANVAS_HEIGHT / 2;
+  player.vx = 0;
+  player.vy = 0;
   player.hp = player.maxHp;
+  player.hitFlash = 0;
   bullets = [];
   aliens = [];
   particles = [];
@@ -282,20 +300,48 @@ function update(dt) {
 
   if (gameState !== "playing") return;
 
-  // Player movement
-  let dx = 0;
-  let dy = 0;
-  if (keys["w"] || keys["arrowup"]) dy -= 1;
-  if (keys["s"] || keys["arrowdown"]) dy += 1;
-  if (keys["a"] || keys["arrowleft"]) dx -= 1;
-  if (keys["d"] || keys["arrowright"]) dx += 1;
+  // Player smooth movement with acceleration, deceleration & diagonal normalization
+  let inputX = 0;
+  let inputY = 0;
+  if (keys["w"] || keys["arrowup"]) inputY -= 1;
+  if (keys["s"] || keys["arrowdown"]) inputY += 1;
+  if (keys["a"] || keys["arrowleft"]) inputX -= 1;
+  if (keys["d"] || keys["arrowright"]) inputX += 1;
 
-  player.isMoving = dx !== 0 || dy !== 0;
+  if (inputX !== 0 || inputY !== 0) {
+    const len = Math.hypot(inputX, inputY);
+    const dirX = inputX / len;
+    const dirY = inputY / len;
+    player.vx += dirX * player.accel * dt;
+    player.vy += dirY * player.accel * dt;
+
+    // Clamp max speed
+    const currentSpeed = Math.hypot(player.vx, player.vy);
+    if (currentSpeed > player.speed) {
+      player.vx = (player.vx / currentSpeed) * player.speed;
+      player.vy = (player.vy / currentSpeed) * player.speed;
+    }
+  } else {
+    // Apply smooth friction when no movement key is held
+    const currentSpeed = Math.hypot(player.vx, player.vy);
+    const drop = player.friction * dt;
+    if (currentSpeed <= drop) {
+      player.vx = 0;
+      player.vy = 0;
+    } else {
+      const scale = (currentSpeed - drop) / currentSpeed;
+      player.vx *= scale;
+      player.vy *= scale;
+    }
+  }
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  const speedNow = Math.hypot(player.vx, player.vy);
+  player.isMoving = speedNow > 12;
   if (player.isMoving) {
-    const len = Math.hypot(dx, dy);
-    player.x += (dx / len) * player.speed * dt;
-    player.y += (dy / len) * player.speed * dt;
-    player.walkTime += dt * 11;
+    player.walkTime += dt * (6 + (speedNow / player.speed) * 6);
   }
 
   if (player.hitFlash > 0) {
