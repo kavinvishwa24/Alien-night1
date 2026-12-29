@@ -92,6 +92,132 @@ let aliens = [];
 let particles = [];
 let deathEffects = [];
 let pickups = [];
+let screenFlash = { alpha: 0, color: "#ff5c7a" };
+let screenShake = 0;
+const MAX_PARTICLES = 120;
+
+// --- Web Audio API Sound Engine (no external files required) ---
+let audioCtx = null;
+let ambienceNode = null;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+    audioCtx = new AudioContext();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function startNightAmbience() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio || ambienceNode) return;
+  try {
+    const osc = ctxAudio.createOscillator();
+    const lfo = ctxAudio.createOscillator();
+    const lfoGain = ctxAudio.createGain();
+    const gain = ctxAudio.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.value = 54; // Low eerie night drone
+    lfo.frequency.value = 0.18;
+    lfoGain.gain.value = 6;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    gain.gain.value = 0.035;
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+
+    osc.start();
+    lfo.start();
+    ambienceNode = { osc, lfo, gain };
+  } catch (_) {}
+}
+
+function playShootSound() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  try {
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(680, ctxAudio.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(160, ctxAudio.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.08, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.09);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start();
+    osc.stop(ctxAudio.currentTime + 0.1);
+  } catch (_) {}
+}
+
+function playAlienAttackSound() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  try {
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(140, ctxAudio.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(55, ctxAudio.currentTime + 0.16);
+    gain.gain.setValueAtTime(0.11, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.17);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start();
+    osc.stop(ctxAudio.currentTime + 0.18);
+  } catch (_) {}
+}
+
+function playExplosionSound() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  try {
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(180, ctxAudio.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(38, ctxAudio.currentTime + 0.22);
+    gain.gain.setValueAtTime(0.09, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.23);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start();
+    osc.stop(ctxAudio.currentTime + 0.24);
+  } catch (_) {}
+}
+
+function playVictoryMusic() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  const notes = [392.0, 493.88, 587.33, 783.99]; // G4, B4, D5, G5
+  notes.forEach((freq, i) => {
+    try {
+      const start = ctxAudio.currentTime + i * 0.14;
+      const osc = ctxAudio.createOscillator();
+      const gain = ctxAudio.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.1, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+      osc.connect(gain);
+      gain.connect(ctxAudio.destination);
+      osc.start(start);
+      osc.stop(start + 0.58);
+    } catch (_) {}
+  });
+}
+
+function triggerScreenFlash(color, alpha = 0.28) {
+  screenFlash.color = color;
+  screenFlash.alpha = Math.max(screenFlash.alpha, alpha);
+}
 const stars = createStars(110);
 const craters = createCraters(14);
 const rocks = createRocks();
@@ -273,6 +399,9 @@ function startGame() {
   pickups = [];
   shootCooldown = 0;
   muzzleFlash = 0;
+  screenFlash.alpha = 0;
+  screenShake = 0;
+  startNightAmbience();
   gameState = "playing";
   startOverlay.classList.add("hidden");
   gameOverOverlay.classList.add("hidden");
@@ -290,6 +419,8 @@ function endGame(reason = "YOU FELL TO THE NIGHT") {
 
 function winGame() {
   gameState = "win";
+  playVictoryMusic();
+  triggerScreenFlash("#6ef2c5", 0.35);
   winScore.textContent = `Score: ${score}  |  Time: ${formatTime(survivalTime)}  |  HP Left: ${Math.max(0, Math.ceil(player.hp))}`;
   winOverlay.classList.remove("hidden");
 }
@@ -353,6 +484,7 @@ function fireBullet() {
   });
   shootCooldown = FIRE_RATE;
   muzzleFlash = 0.08;
+  playShootSound();
 }
 
 function spawnAlien() {
@@ -437,7 +569,8 @@ function spawnAlien() {
 }
 
 function spawnBurst(x, y, color, count = 8) {
-  for (let i = 0; i < count; i++) {
+  const allowed = Math.min(count, Math.max(0, MAX_PARTICLES - particles.length));
+  for (let i = 0; i < allowed; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 50 + Math.random() * 140;
     particles.push({
@@ -792,6 +925,9 @@ function update(dt) {
         spawnBurst(b.x, b.y, a.glow, 4);
         if (a.hp <= 0) {
           tutorial.defeatedAlien = true;
+          playExplosionSound();
+          triggerScreenFlash(a.glow, 0.14);
+          screenShake = Math.max(screenShake, 4);
           spawnBurst(a.x, a.y, a.color, 16);
           deathEffects.push({
             x: a.x,
@@ -834,6 +970,9 @@ function update(dt) {
         player.hp -= a.damage;
         player.hitFlash = 1;
         a.attackCooldown = 0.85;
+        playAlienAttackSound();
+        triggerScreenFlash("#ff5c7a", 0.3);
+        screenShake = Math.max(screenShake, 7);
         spawnBurst(player.x, player.y, "#ff5c7a", 12);
         updateHud();
         if (player.hp <= 0) {
@@ -882,6 +1021,14 @@ function update(dt) {
     if (d.life <= 0) {
       deathEffects.splice(i, 1);
     }
+  }
+
+  // Update screen flash & shake decay
+  if (screenFlash.alpha > 0) {
+    screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 1.4);
+  }
+  if (screenShake > 0) {
+    screenShake = Math.max(0, screenShake - dt * 24);
   }
 
   // Update particles
@@ -1362,6 +1509,12 @@ function drawAlien(a, timeSec) {
 
 // --- Render Step ---
 function render(timeSec) {
+  ctx.save();
+  if (screenShake > 0.2) {
+    const sx = (Math.random() - 0.5) * screenShake;
+    const sy = (Math.random() - 0.5) * screenShake;
+    ctx.translate(sx, sy);
+  }
   drawAlienGround();
 
   // Ground props
@@ -1664,6 +1817,17 @@ function render(timeSec) {
     });
     ctx.restore();
   }
+
+  // Screen flash overlay (damage / explosion / victory feedback)
+  if (screenFlash.alpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = screenFlash.alpha;
+    ctx.fillStyle = screenFlash.color;
+    ctx.fillRect(-10, -10, CANVAS_WIDTH + 20, CANVAS_HEIGHT + 20);
+    ctx.restore();
+  }
+
+  ctx.restore(); // End screen shake transform
 }
 
 // --- Game Loop ---
