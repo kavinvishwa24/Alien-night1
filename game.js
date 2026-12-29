@@ -29,7 +29,10 @@ const WAVE_DURATION = 20; // Seconds per wave
 
 // --- Input State ---
 const keys = {};
-const mouse = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 };
+const mouse = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2, down: false };
+let shootCooldown = 0;
+let muzzleFlash = 0;
+const FIRE_RATE = 0.16; // Seconds between shots
 
 // --- Entities ---
 const player = {
@@ -52,6 +55,7 @@ const player = {
 let bullets = [];
 let aliens = [];
 let particles = [];
+let deathEffects = [];
 const stars = createStars(110);
 const craters = createCraters(14);
 const rocks = createRocks();
@@ -183,9 +187,14 @@ canvas.addEventListener("mousemove", (e) => {
 });
 
 canvas.addEventListener("mousedown", () => {
-  if (gameState === "playing") {
+  mouse.down = true;
+  if (gameState === "playing" && shootCooldown <= 0) {
     fireBullet();
   }
+});
+
+window.addEventListener("mouseup", () => {
+  mouse.down = false;
 });
 
 startBtn.addEventListener("click", startGame);
@@ -207,6 +216,9 @@ function startGame() {
   bullets = [];
   aliens = [];
   particles = [];
+  deathEffects = [];
+  shootCooldown = 0;
+  muzzleFlash = 0;
   gameState = "playing";
   startOverlay.classList.add("hidden");
   gameOverOverlay.classList.add("hidden");
@@ -227,15 +239,20 @@ function updateHud() {
 
 function fireBullet() {
   const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
-  const speed = 560;
+  const speed = 600;
   bullets.push({
-    x: player.x + Math.cos(angle) * (player.radius + 6),
-    y: player.y + Math.sin(angle) * (player.radius + 6),
+    x: player.x + Math.cos(angle) * (player.radius + 9),
+    y: player.y + Math.sin(angle) * (player.radius + 9),
+    prevX: player.x + Math.cos(angle) * (player.radius + 9),
+    prevY: player.y + Math.sin(angle) * (player.radius + 9),
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
-    radius: 4,
+    radius: 4.5,
+    damage: 10,
     life: 1.4,
   });
+  shootCooldown = FIRE_RATE;
+  muzzleFlash = 0.08;
 }
 
 function spawnAlien() {
@@ -459,13 +476,49 @@ function update(dt) {
     }
   }
 
-  // Update bullets
+  // Shooting cooldown & hold-to-fire (Mouse or Space)
+  if (shootCooldown > 0) {
+    shootCooldown = Math.max(0, shootCooldown - dt);
+  }
+  if (muzzleFlash > 0) {
+    muzzleFlash = Math.max(0, muzzleFlash - dt);
+  }
+  if ((mouse.down || keys[" "]) && shootCooldown <= 0) {
+    fireBullet();
+  }
+
+  // Update bullets & obstacle collisions
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
+    b.prevX = b.x;
+    b.prevY = b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
+
+    let hitObstacle = false;
+    // Rock collision
+    for (const rock of rocks) {
+      if (Math.hypot(b.x - rock.x, b.y - rock.y) < b.radius + rock.r * 0.85) {
+        spawnBurst(b.x, b.y, "#9dffde", 5);
+        hitObstacle = true;
+        break;
+      }
+    }
+    // Structure collision
     if (
+      !hitObstacle &&
+      b.x > structure.x &&
+      b.x < structure.x + structure.w &&
+      b.y > structure.y &&
+      b.y < structure.y + structure.h
+    ) {
+      spawnBurst(b.x, b.y, "#ffd166", 5);
+      hitObstacle = true;
+    }
+
+    if (
+      hitObstacle ||
       b.life <= 0 ||
       b.x < -20 ||
       b.x > CANVAS_WIDTH + 20 ||
@@ -512,7 +565,16 @@ function update(dt) {
         a.hitFlash = 1;
         spawnBurst(b.x, b.y, a.glow, 4);
         if (a.hp <= 0) {
-          spawnBurst(a.x, a.y, a.color, 12);
+          spawnBurst(a.x, a.y, a.color, 16);
+          deathEffects.push({
+            x: a.x,
+            y: a.y,
+            radius: a.radius * 0.6,
+            maxRadius: a.radius * 2.8,
+            color: a.glow,
+            life: 0.35,
+            maxLife: 0.35,
+          });
           score += a.scoreValue;
           destroyed = true;
           updateHud();
@@ -536,6 +598,17 @@ function update(dt) {
         endGame();
         return;
       }
+    }
+  }
+
+  // Update death shockwave effects
+  for (let i = deathEffects.length - 1; i >= 0; i--) {
+    const d = deathEffects[i];
+    d.life -= dt;
+    const progress = 1 - Math.max(0, d.life / d.maxLife);
+    d.radius = d.maxRadius * (0.25 + 0.75 * progress);
+    if (d.life <= 0) {
+      deathEffects.splice(i, 1);
     }
   }
 
@@ -1040,16 +1113,37 @@ function render(timeSec) {
   ctx.fill();
   ctx.restore();
 
-  // Bullets
-  ctx.fillStyle = "#9dffde";
+  // Glowing plasma projectiles with motion trails
   ctx.shadowColor = "#6ef2c5";
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 12;
   for (const b of bullets) {
+    ctx.strokeStyle = "rgba(110, 242, 197, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(b.prevX, b.prevY);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#eafff7";
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.shadowBlur = 0;
+
+  // Alien death shockwave animations
+  for (const d of deathEffects) {
+    const alpha = Math.max(0, d.life / d.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = d.color;
+    ctx.lineWidth = 3 * alpha + 1;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Aliens
   for (const a of aliens) {
