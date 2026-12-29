@@ -12,6 +12,7 @@ const scoreDisplay = document.getElementById("scoreDisplay");
 const healthDisplay = document.getElementById("healthDisplay");
 const healthBarFill = document.getElementById("healthBarFill");
 const waveDisplay = document.getElementById("waveDisplay");
+const enemiesDisplay = document.getElementById("enemiesDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 const finalScore = document.getElementById("finalScore");
@@ -26,7 +27,9 @@ let night = 1;
 let survivalTime = 0;
 let spawnTimer = 0;
 let waveBannerTimer = 0;
-const WAVE_DURATION = 20; // Seconds per wave
+let waveEnemiesToSpawn = 6;
+let waveBreakTimer = 0;
+const WAVE_BREAK_DURATION = 4.0; // Seconds break between waves
 
 // --- Input State ---
 const keys = {};
@@ -208,6 +211,8 @@ function startGame() {
   survivalTime = 0;
   spawnTimer = 0;
   waveBannerTimer = 2.2;
+  waveEnemiesToSpawn = 6;
+  waveBreakTimer = 0;
   player.x = CANVAS_WIDTH / 2;
   player.y = CANVAS_HEIGHT / 2;
   player.vx = 0;
@@ -235,9 +240,11 @@ function endGame() {
 function updateHud() {
   const hp = Math.max(0, Math.ceil(player.hp));
   const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+  const remaining = waveEnemiesToSpawn + aliens.length;
   scoreDisplay.textContent = `SCORE: ${score}`;
   healthDisplay.textContent = `HP: ${hp}`;
-  waveDisplay.textContent = `NIGHT: ${night}`;
+  waveDisplay.textContent = `WAVE: ${night}`;
+  enemiesDisplay.textContent = waveBreakTimer > 0 ? "BREAK" : `LEFT: ${remaining}`;
 
   healthBarFill.style.width = `${pct}%`;
   if (pct > 50) {
@@ -462,30 +469,38 @@ function update(dt) {
   player.y = Math.max(player.radius, Math.min(CANVAS_HEIGHT - player.radius, player.y));
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-  // Survival-time wave progression & multi-edge alien spawning
+  // Wave-based survival progression with short breaks between waves
   survivalTime += dt;
-  const newNight = 1 + Math.floor(survivalTime / WAVE_DURATION);
-  if (newNight > night) {
-    night = newNight;
-    waveBannerTimer = 2.4;
-    updateHud();
-  }
   if (waveBannerTimer > 0) {
     waveBannerTimer = Math.max(0, waveBannerTimer - dt);
   }
 
-  // Gradually increase spawn frequency and batch size as survival time grows
-  const spawnInterval = Math.max(0.55, 1.85 - survivalTime * 0.015);
-  const maxActiveAliens = Math.min(28, 6 + night * 3);
-  spawnTimer += dt;
-  if (spawnTimer >= spawnInterval && aliens.length < maxActiveAliens) {
-    spawnTimer = 0;
-    const batchSize = Math.min(4, 1 + Math.floor((night - 1) / 2));
-    for (let i = 0; i < batchSize; i++) {
-      if (aliens.length < maxActiveAliens) {
-        spawnAlien();
-      }
+  if (waveBreakTimer > 0) {
+    waveBreakTimer -= dt;
+    if (waveBreakTimer <= 0) {
+      waveBreakTimer = 0;
+      night += 1;
+      waveEnemiesToSpawn = 5 + night * 3;
+      spawnTimer = 0;
+      waveBannerTimer = 2.2;
+      updateHud();
     }
+  } else if (waveEnemiesToSpawn > 0) {
+    const spawnInterval = Math.max(0.45, 1.55 - night * 0.12);
+    spawnTimer += dt;
+    if (spawnTimer >= spawnInterval) {
+      spawnTimer = 0;
+      const batchSize = Math.min(waveEnemiesToSpawn, Math.min(3, 1 + Math.floor((night - 1) / 2)));
+      for (let i = 0; i < batchSize; i++) {
+        spawnAlien();
+        waveEnemiesToSpawn -= 1;
+      }
+      updateHud();
+    }
+  } else if (aliens.length === 0) {
+    // All aliens in this wave defeated -> start short break
+    waveBreakTimer = WAVE_BREAK_DURATION;
+    updateHud();
   }
 
   // Shooting cooldown & hold-to-fire (Mouse or Space)
@@ -1197,8 +1212,21 @@ function render(timeSec) {
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Brief wave transition banner
-  if (gameState === "playing" && waveBannerTimer > 0) {
+  // Wave banner / inter-wave break countdown
+  if (gameState === "playing" && waveBreakTimer > 0) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "700 30px 'Segoe UI', Tahoma, sans-serif";
+    ctx.fillStyle = "#6ef2c5";
+    ctx.shadowColor = "#6ef2c5";
+    ctx.shadowBlur = 16;
+    ctx.fillText(`WAVE ${night} CLEARED!`, CANVAS_WIDTH / 2, 74);
+    ctx.shadowBlur = 0;
+    ctx.font = "500 14px 'Segoe UI', Tahoma, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`NEXT WAVE IN ${Math.ceil(waveBreakTimer)}...`, CANVAS_WIDTH / 2, 98);
+    ctx.restore();
+  } else if (gameState === "playing" && waveBannerTimer > 0) {
     const alpha = Math.min(1, waveBannerTimer);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1207,11 +1235,11 @@ function render(timeSec) {
     ctx.fillStyle = "#6ef2c5";
     ctx.shadowColor = "#6ef2c5";
     ctx.shadowBlur = 16;
-    ctx.fillText(`NIGHT ${night}`, CANVAS_WIDTH / 2, 74);
+    ctx.fillText(`WAVE ${night}`, CANVAS_WIDTH / 2, 74);
     ctx.shadowBlur = 0;
     ctx.font = "500 13px 'Segoe UI', Tahoma, sans-serif";
     ctx.fillStyle = "#c9d9f0";
-    ctx.fillText("INCOMING ALIEN WAVE", CANVAS_WIDTH / 2, 96);
+    ctx.fillText(`${waveEnemiesToSpawn + aliens.length} ALIENS INCOMING`, CANVAS_WIDTH / 2, 96);
     ctx.restore();
   }
 }
