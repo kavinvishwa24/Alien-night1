@@ -14,6 +14,7 @@ const healthBarFill = document.getElementById("healthBarFill");
 const waveDisplay = document.getElementById("waveDisplay");
 const enemiesDisplay = document.getElementById("enemiesDisplay");
 const ammoDisplay = document.getElementById("ammoDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 const gameOverTitle = document.getElementById("gameOverTitle");
@@ -289,6 +290,13 @@ function winGame() {
   winOverlay.classList.remove("hidden");
 }
 
+function formatTime(totalSeconds) {
+  const secs = Math.floor(totalSeconds);
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
 function updateHud() {
   const hp = Math.max(0, Math.ceil(player.hp));
   const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
@@ -297,8 +305,9 @@ function updateHud() {
   healthDisplay.textContent = `HP: ${hp}`;
   ammoDisplay.textContent = `AMMO: ${player.ammo}/${player.maxAmmo}`;
   ammoDisplay.style.color = player.ammo <= 5 ? "#ff5c7a" : "#b7c9e2";
+  timerDisplay.textContent = `TIME: ${formatTime(survivalTime)}`;
   waveDisplay.textContent = `WAVE: ${night}`;
-  enemiesDisplay.textContent = waveBreakTimer > 0 ? "BREAK" : `LEFT: ${remaining}`;
+  enemiesDisplay.textContent = extractionActive ? "EXTRACT" : waveBreakTimer > 0 ? "BREAK" : `LEFT: ${remaining}`;
 
   healthBarFill.style.width = `${pct}%`;
   if (pct > 50) {
@@ -583,6 +592,7 @@ function update(dt) {
 
   // Wave-based survival progression with short breaks between waves
   survivalTime += dt;
+  timerDisplay.textContent = `TIME: ${formatTime(survivalTime)}`;
   if (waveBannerTimer > 0) {
     waveBannerTimer = Math.max(0, waveBannerTimer - dt);
   }
