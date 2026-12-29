@@ -42,7 +42,22 @@ const player = {
 let bullets = [];
 let aliens = [];
 let particles = [];
-const stars = createStars(90);
+const stars = createStars(110);
+const craters = createCraters(14);
+const rocks = createRocks();
+const alienTrees = createAlienTrees();
+const fogWisps = createFogWisps(8);
+const spores = createSpores(35);
+
+// Abandoned outpost structure (single-screen landmark)
+const structure = {
+  x: 150,
+  y: 120,
+  w: 190,
+  h: 120,
+  beaconX: 315,
+  beaconY: 142,
+};
 
 function createStars(count) {
   const list = [];
@@ -51,8 +66,79 @@ function createStars(count) {
       x: Math.random() * CANVAS_WIDTH,
       y: Math.random() * CANVAS_HEIGHT,
       size: Math.random() * 1.8 + 0.4,
-      alpha: Math.random() * 0.6 + 0.2,
+      alpha: Math.random() * 0.65 + 0.2,
       twinkleSpeed: Math.random() * 2 + 1,
+    });
+  }
+  return list;
+}
+
+function createCraters(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push({
+      x: 50 + Math.random() * (CANVAS_WIDTH - 100),
+      y: 60 + Math.random() * (CANVAS_HEIGHT - 120),
+      rx: 22 + Math.random() * 38,
+      ry: 12 + Math.random() * 20,
+      rot: Math.random() * Math.PI,
+    });
+  }
+  return list;
+}
+
+function createRocks() {
+  return [
+    { x: 95, y: 390, r: 24, angle: 0.4, shade: "#1d2638" },
+    { x: 128, y: 412, r: 15, angle: 1.2, shade: "#172030" },
+    { x: 430, y: 95, r: 20, angle: 0.8, shade: "#1b2436" },
+    { x: 640, y: 455, r: 26, angle: 2.1, shade: "#1c2536" },
+    { x: 678, y: 468, r: 14, angle: 0.2, shade: "#151e2e" },
+    { x: 845, y: 290, r: 22, angle: 1.7, shade: "#1a2334" },
+    { x: 760, y: 120, r: 18, angle: 2.6, shade: "#1d2739" },
+    { x: 355, y: 445, r: 19, angle: 0.9, shade: "#192233" },
+  ];
+}
+
+function createAlienTrees() {
+  return [
+    { x: 68, y: 170, trunkH: 48, canopyR: 28, glow: "#3be8b0", swayOffset: 0.2 },
+    { x: 88, y: 260, trunkH: 40, canopyR: 22, glow: "#4ecdc4", swayOffset: 1.5 },
+    { x: 520, y: 82, trunkH: 44, canopyR: 24, glow: "#3be8b0", swayOffset: 2.4 },
+    { x: 875, y: 130, trunkH: 52, canopyR: 30, glow: "#7b6dff", swayOffset: 0.9 },
+    { x: 895, y: 415, trunkH: 46, canopyR: 26, glow: "#3be8b0", swayOffset: 3.1 },
+    { x: 810, y: 455, trunkH: 38, canopyR: 21, glow: "#7b6dff", swayOffset: 1.9 },
+    { x: 240, y: 475, trunkH: 42, canopyR: 25, glow: "#4ecdc4", swayOffset: 0.6 },
+    { x: 560, y: 480, trunkH: 36, canopyR: 20, glow: "#3be8b0", swayOffset: 2.8 },
+  ];
+}
+
+function createFogWisps(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push({
+      x: Math.random() * CANVAS_WIDTH,
+      y: Math.random() * CANVAS_HEIGHT,
+      rx: 140 + Math.random() * 140,
+      ry: 45 + Math.random() * 45,
+      speed: 8 + Math.random() * 14,
+      alpha: 0.04 + Math.random() * 0.045,
+    });
+  }
+  return list;
+}
+
+function createSpores(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push({
+      x: Math.random() * CANVAS_WIDTH,
+      y: Math.random() * CANVAS_HEIGHT,
+      size: 1 + Math.random() * 2,
+      vy: -6 - Math.random() * 12,
+      vx: (Math.random() - 0.5) * 10,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.35 ? "#6ef2c5" : "#9c8cff",
     });
   }
   return list;
@@ -173,6 +259,24 @@ function spawnBurst(x, y, color, count = 8) {
 
 // --- Update Step ---
 function update(dt) {
+  // Drift atmospheric fog & spores even on the title screen
+  for (const w of fogWisps) {
+    w.x += w.speed * dt;
+    if (w.x - w.rx > CANVAS_WIDTH) {
+      w.x = -w.rx;
+    }
+  }
+  for (const s of spores) {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.y < -10) {
+      s.y = CANVAS_HEIGHT + 10;
+      s.x = Math.random() * CANVAS_WIDTH;
+    }
+    if (s.x < -10) s.x = CANVAS_WIDTH + 10;
+    if (s.x > CANVAS_WIDTH + 10) s.x = -10;
+  }
+
   if (gameState !== "playing") return;
 
   // Player movement
@@ -270,59 +374,268 @@ function update(dt) {
   }
 }
 
-// --- Render Step ---
-function render(timeSec) {
-  // Deep night sky background
-  const bgGrad = ctx.createRadialGradient(
+// --- Environment Drawing Helpers ---
+function drawAlienGround() {
+  // Base dark alien soil gradient
+  const groundGrad = ctx.createRadialGradient(
+    CANVAS_WIDTH * 0.72,
+    CANVAS_HEIGHT * 0.2,
+    40,
     CANVAS_WIDTH / 2,
     CANVAS_HEIGHT / 2,
-    80,
-    CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2,
-    CANVAS_WIDTH * 0.7
+    CANVAS_WIDTH * 0.85
   );
-  bgGrad.addColorStop(0, "#0b1426");
-  bgGrad.addColorStop(1, "#03060c");
-  ctx.fillStyle = bgGrad;
+  groundGrad.addColorStop(0, "#101a2e");
+  groundGrad.addColorStop(0.55, "#0a111f");
+  groundGrad.addColorStop(1, "#050810");
+  ctx.fillStyle = groundGrad;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Twinkling stars
+  // Subtle ringed moon glow in the upper right corner (ambient night light)
+  const moonGlow = ctx.createRadialGradient(840, 68, 12, 840, 68, 220);
+  moonGlow.addColorStop(0, "rgba(130, 175, 255, 0.22)");
+  moonGlow.addColorStop(0.45, "rgba(75, 110, 180, 0.08)");
+  moonGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = moonGlow;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Twinkling stars peeking through thin alien haze
   for (const s of stars) {
-    const twinkle = 0.65 + 0.35 * Math.sin(timeSec * s.twinkleSpeed + s.x);
-    ctx.fillStyle = `rgba(200, 225, 255, ${s.alpha * twinkle})`;
+    const twinkle = 0.65 + 0.35 * Math.sin(performance.now() * 0.001 * s.twinkleSpeed + s.x);
+    ctx.fillStyle = `rgba(195, 220, 255, ${s.alpha * twinkle * 0.55})`;
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Subtle ground grid
-  ctx.strokeStyle = "rgba(40, 75, 110, 0.14)";
-  ctx.lineWidth = 1;
-  const gridSize = 48;
-  for (let x = 0; x <= CANVAS_WIDTH; x += gridSize) {
+  // Alien craters / basin patches
+  for (const c of craters) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = "rgba(4, 7, 14, 0.45)";
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, CANVAS_HEIGHT);
+    ctx.ellipse(0, 0, c.rx, c.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(72, 105, 145, 0.14)";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.restore();
   }
-  for (let y = 0; y <= CANVAS_HEIGHT; y += gridSize) {
+}
+
+function drawRock(rock) {
+  ctx.save();
+  ctx.translate(rock.x, rock.y);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(-4, 7, rock.r * 1.1, rock.r * 0.65, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(rock.angle);
+
+  // Angular alien boulder polygon
+  ctx.fillStyle = rock.shade;
+  ctx.beginPath();
+  const sides = 7;
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2;
+    const rad = rock.r * (0.78 + ((i * 37) % 10) * 0.032);
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Moonlight rim highlight
+  ctx.strokeStyle = "rgba(130, 175, 225, 0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawAbandonedStructure(timeSec) {
+  const { x, y, w, h, beaconX, beaconY } = structure;
+
+  ctx.save();
+
+  // Cast shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+  ctx.fillRect(x - 10, y + 12, w + 8, h + 6);
+
+  // Concrete / steel foundation pad
+  ctx.fillStyle = "#161f2f";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#2b3c56";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+
+  // Ruined inner roof panels
+  ctx.fillStyle = "#1d293d";
+  ctx.fillRect(x + 12, y + 12, 95, h - 24);
+  ctx.fillStyle = "#121a28";
+  ctx.fillRect(x + 118, y + 18, 56, h - 36);
+
+  // Broken roof gap revealing dark interior floor
+  ctx.fillStyle = "#0a0f18";
+  ctx.fillRect(x + 126, y + 32, 38, 42);
+
+  // Diagonal hazard stripes on bay doorway
+  ctx.fillStyle = "#b88a28";
+  ctx.globalAlpha = 0.65;
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(x + 28 + i * 16, y + h - 8, 9, 8);
+  }
+  ctx.globalAlpha = 1;
+
+  // Cracked wall lines
+  ctx.strokeStyle = "#0b1019";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 42, y + 12);
+  ctx.lineTo(x + 54, y + 40);
+  ctx.lineTo(x + 46, y + 68);
+  ctx.stroke();
+
+  // Subtle moonlight rim on top-right edge
+  ctx.strokeStyle = "rgba(140, 185, 255, 0.25)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.stroke();
+
+  // Pulsing warning beacon on the structure corner
+  const pulse = 0.55 + 0.45 * Math.sin(timeSec * 3.5);
+  const beaconGlow = ctx.createRadialGradient(beaconX, beaconY, 2, beaconX, beaconY, 85);
+  beaconGlow.addColorStop(0, `rgba(255, 110, 72, ${0.5 * pulse})`);
+  beaconGlow.addColorStop(0.5, `rgba(255, 90, 55, ${0.14 * pulse})`);
+  beaconGlow.addColorStop(1, "rgba(255, 90, 55, 0)");
+  ctx.fillStyle = beaconGlow;
+  ctx.beginPath();
+  ctx.arc(beaconX, beaconY, 85, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ff6e48";
+  ctx.beginPath();
+  ctx.arc(beaconX, beaconY, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawAlienTree(tree, timeSec) {
+  const sway = Math.sin(timeSec * 1.4 + tree.swayOffset) * 3;
+
+  ctx.save();
+  ctx.translate(tree.x, tree.y);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(-6, 4, tree.canopyR * 0.9, tree.canopyR * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Twisted alien trunk
+  ctx.strokeStyle = "#182233";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 4);
+  ctx.quadraticCurveTo(sway * 0.5, -tree.trunkH * 0.45, sway, -tree.trunkH);
+  ctx.stroke();
+
+  // Bioluminescent canopy glow
+  const glowGrad = ctx.createRadialGradient(
+    sway,
+    -tree.trunkH,
+    4,
+    sway,
+    -tree.trunkH,
+    tree.canopyR * 2.1
+  );
+  glowGrad.addColorStop(0, tree.glow + "44");
+  glowGrad.addColorStop(1, tree.glow + "00");
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(sway, -tree.trunkH, tree.canopyR * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Layered alien foliage dome
+  ctx.fillStyle = "#112432";
+  ctx.beginPath();
+  ctx.arc(sway, -tree.trunkH, tree.canopyR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = tree.glow;
+  ctx.globalAlpha = 0.28;
+  ctx.beginPath();
+  ctx.arc(sway + 4, -tree.trunkH - 4, tree.canopyR * 0.68, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing spore nodes on canopy
+  ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  ctx.arc(sway - 8, -tree.trunkH + 3, 2.5, 0, Math.PI * 2);
+  ctx.arc(sway + 9, -tree.trunkH - 6, 2.2, 0, Math.PI * 2);
+  ctx.arc(sway + 1, -tree.trunkH + 9, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawAtmosphere(timeSec) {
+  // Drifting night mist wisps
+  for (const w of fogWisps) {
+    const grad = ctx.createRadialGradient(w.x, w.y, 10, w.x, w.y, w.rx);
+    grad.addColorStop(0, `rgba(95, 140, 195, ${w.alpha})`);
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_WIDTH, y);
-    ctx.stroke();
+    ctx.ellipse(w.x, w.y, w.rx, w.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating bioluminescent spores
+  for (const s of spores) {
+    const flicker = 0.45 + 0.55 * Math.sin(timeSec * 3 + s.phase);
+    ctx.globalAlpha = flicker * 0.7;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --- Render Step ---
+function render(timeSec) {
+  drawAlienGround();
+
+  // Ground props
+  drawAbandonedStructure(timeSec);
+  for (const rock of rocks) {
+    drawRock(rock);
   }
 
   // Player flashlight cone
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.angle);
-  const beamGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 240);
-  beamGrad.addColorStop(0, "rgba(110, 242, 197, 0.22)");
+  const beamGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 260);
+  beamGrad.addColorStop(0, "rgba(110, 242, 197, 0.25)");
   beamGrad.addColorStop(1, "rgba(110, 242, 197, 0)");
   ctx.fillStyle = beamGrad;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.arc(0, 0, 240, -0.35, 0.35);
+  ctx.arc(0, 0, 260, -0.35, 0.35);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -345,19 +658,16 @@ function render(timeSec) {
     ctx.translate(a.x, a.y);
     ctx.scale(pulse, pulse);
 
-    // Glow
     ctx.fillStyle = "rgba(255, 76, 120, 0.22)";
     ctx.beginPath();
     ctx.arc(0, 0, a.radius + 7, 0, Math.PI * 2);
     ctx.fill();
 
-    // Body
     ctx.fillStyle = "#ff4c78";
     ctx.beginPath();
     ctx.arc(0, 0, a.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eyes
     ctx.fillStyle = "#080b12";
     ctx.beginPath();
     ctx.arc(-5, -3, 3, 0, Math.PI * 2);
@@ -380,7 +690,6 @@ function render(timeSec) {
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Blaster barrel
   ctx.fillStyle = "#d7fff1";
   ctx.fillRect(6, -3, 14, 6);
   ctx.restore();
@@ -395,17 +704,25 @@ function render(timeSec) {
   }
   ctx.globalAlpha = 1;
 
+  // Alien trees (drawn slightly over ground/entities for depth)
+  for (const tree of alienTrees) {
+    drawAlienTree(tree, timeSec);
+  }
+
+  // Drifting mist & bioluminescent spores
+  drawAtmosphere(timeSec);
+
   // Dark night vignette
   const vignette = ctx.createRadialGradient(
     player.x,
     player.y,
-    120,
+    130,
     player.x,
     player.y,
-    CANVAS_WIDTH * 0.65
+    CANVAS_WIDTH * 0.68
   );
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vignette.addColorStop(1, "rgba(0, 0, 0, 0.68)");
+  vignette.addColorStop(1, "rgba(0, 0, 0, 0.7)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 }
