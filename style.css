@@ -143,6 +143,26 @@ body {
   box-shadow: 0 0 24px rgba(110, 242, 197, 0.65);
 }
 
+.overlay-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: #cfe0f5;
+  border: 1.5px solid #486387;
+  box-shadow: none;
+}
+
+.btn-secondary:hover {
+  background: rgba(72, 99, 135, 0.28);
+  color: #ffffff;
+  box-shadow: none;
+}
+
 .game-footer {
   display: flex;
   gap: 24px;

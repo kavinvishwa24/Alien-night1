@@ -37,13 +37,19 @@
       <div id="gameOverOverlay" class="overlay hidden">
         <h2 id="gameOverTitle">YOU FELL TO THE NIGHT</h2>
         <p id="finalScore">Score: 0</p>
-        <button id="restartBtn" class="btn">PLAY AGAIN</button>
+        <div class="overlay-actions">
+          <button id="restartBtn" class="btn">PLAY AGAIN</button>
+          <button id="gameOverMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+        </div>
       </div>
 
       <div id="winOverlay" class="overlay hidden">
         <h2>EXTRACTION COMPLETE</h2>
         <p id="winScore">You survived Alien Night!</p>
-        <button id="winRestartBtn" class="btn">PLAY AGAIN</button>
+        <div class="overlay-actions">
+          <button id="winRestartBtn" class="btn">PLAY AGAIN</button>
+          <button id="winMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
 

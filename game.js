@@ -24,6 +24,8 @@ const finalScore = document.getElementById("finalScore");
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
 const winRestartBtn = document.getElementById("winRestartBtn");
+const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
+const winMenuBtn = document.getElementById("winMenuBtn");
 
 // --- Game State ---
 let gameState = "menu"; // "menu" | "playing" | "gameover" | "win"
@@ -234,6 +236,8 @@ window.addEventListener("mouseup", () => {
 startBtn.addEventListener("click", startGame);
 restartBtn.addEventListener("click", startGame);
 winRestartBtn.addEventListener("click", startGame);
+gameOverMenuBtn.addEventListener("click", returnToMenu);
+winMenuBtn.addEventListener("click", returnToMenu);
 
 // --- Core Controls ---
 function startGame() {
@@ -286,8 +290,15 @@ function endGame(reason = "YOU FELL TO THE NIGHT") {
 
 function winGame() {
   gameState = "win";
-  winScore.textContent = `Score: ${score}  |  Time: ${Math.ceil(survivalTime)}s  |  HP Left: ${Math.max(0, Math.ceil(player.hp))}`;
+  winScore.textContent = `Score: ${score}  |  Time: ${formatTime(survivalTime)}  |  HP Left: ${Math.max(0, Math.ceil(player.hp))}`;
   winOverlay.classList.remove("hidden");
+}
+
+function returnToMenu() {
+  gameState = "menu";
+  gameOverOverlay.classList.add("hidden");
+  winOverlay.classList.add("hidden");
+  startOverlay.classList.remove("hidden");
 }
 
 function formatTime(totalSeconds) {
