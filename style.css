@@ -1,0 +1,127 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at top, #0d1528 0%, #05080f 65%, #020307 100%);
+  color: #d7e3fc;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  overflow: hidden;
+}
+
+.game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.game-header {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.game-title {
+  font-size: 1.4rem;
+  letter-spacing: 0.25em;
+  color: #6ef2c5;
+  text-shadow: 0 0 12px rgba(110, 242, 197, 0.45);
+}
+
+.hud {
+  display: flex;
+  gap: 20px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #b7c9e2;
+}
+
+.canvas-wrapper {
+  position: relative;
+  border: 2px solid #1e3148;
+  border-radius: 8px;
+  box-shadow:
+    0 0 30px rgba(0, 0, 0, 0.85),
+    0 0 20px rgba(56, 189, 148, 0.12);
+  overflow: hidden;
+  background: #04070d;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  height: auto;
+  cursor: crosshair;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(3, 6, 12, 0.82);
+  backdrop-filter: blur(4px);
+  text-align: center;
+  padding: 24px;
+}
+
+.overlay h2 {
+  font-size: 2rem;
+  letter-spacing: 0.2em;
+  color: #6ef2c5;
+  text-shadow: 0 0 18px rgba(110, 242, 197, 0.5);
+}
+
+.overlay p {
+  max-width: 420px;
+  color: #a9bcd6;
+  line-height: 1.5;
+}
+
+.hidden {
+  display: none;
+}
+
+.btn {
+  padding: 12px 28px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: #041016;
+  background: #6ef2c5;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  box-shadow: 0 0 16px rgba(110, 242, 197, 0.4);
+}
+
+.btn:hover {
+  background: #8ff7d3;
+  transform: translateY(-2px);
+  box-shadow: 0 0 24px rgba(110, 242, 197, 0.65);
+}
+
+.game-footer {
+  display: flex;
+  gap: 24px;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: #6c7f99;
+}
