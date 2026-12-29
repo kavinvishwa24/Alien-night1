@@ -10,6 +10,7 @@ canvas.height = CANVAS_HEIGHT;
 // --- DOM Elements ---
 const scoreDisplay = document.getElementById("scoreDisplay");
 const healthDisplay = document.getElementById("healthDisplay");
+const healthBarFill = document.getElementById("healthBarFill");
 const waveDisplay = document.getElementById("waveDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
@@ -232,9 +233,20 @@ function endGame() {
 }
 
 function updateHud() {
+  const hp = Math.max(0, Math.ceil(player.hp));
+  const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
   scoreDisplay.textContent = `SCORE: ${score}`;
-  healthDisplay.textContent = `HP: ${Math.max(0, Math.ceil(player.hp))}`;
+  healthDisplay.textContent = `HP: ${hp}`;
   waveDisplay.textContent = `NIGHT: ${night}`;
+
+  healthBarFill.style.width = `${pct}%`;
+  if (pct > 50) {
+    healthBarFill.style.background = "linear-gradient(90deg, #3be8b0, #6ef2c5)";
+  } else if (pct > 25) {
+    healthBarFill.style.background = "linear-gradient(90deg, #f4a261, #ffd166)";
+  } else {
+    healthBarFill.style.background = "linear-gradient(90deg, #d93b5a, #ff5c7a)";
+  }
 }
 
 function fireBullet() {
