@@ -411,6 +411,7 @@ function spawnAlien() {
     angle: 0,
     pulseOffset: Math.random() * Math.PI * 2,
     hitFlash: 0,
+    attackCooldown: 0,
     orbitDir: Math.random() > 0.5 ? 1 : -1,
   });
 }
@@ -712,20 +713,52 @@ function update(dt) {
     if (a.hitFlash > 0) {
       a.hitFlash = Math.max(0, a.hitFlash - dt * 5);
     }
-
-    let moveAngle = baseAngle;
-    if (a.type === "drone") {
-      // Drone strafes around the player while closing in
-      const strafe = dist < 170 ? 0.95 : 0.4;
-      moveAngle = baseAngle + strafe * a.orbitDir;
-    } else if (a.type === "stalker") {
-      // Stalker weaves slightly while rushing directly
-      moveAngle = baseAngle + Math.sin(performance.now() * 0.005 + a.pulseOffset) * 0.25;
+    if (a.attackCooldown > 0) {
+      a.attackCooldown = Math.max(0, a.attackCooldown - dt);
     }
 
-    a.angle = moveAngle;
-    a.x += Math.cos(moveAngle) * a.speed * dt;
-    a.y += Math.sin(moveAngle) * a.speed * dt;
+    // Target detection & chasing AI
+    const detectionRange = night >= 2 ? 999 : 460;
+    const targetDetected = dist <= detectionRange;
+    let moveAngle = baseAngle;
+    if (targetDetected) {
+      if (a.type === "drone") {
+        // Drone strafes around the player while closing in
+        const strafe = dist < 170 ? 0.95 : 0.4;
+        moveAngle = baseAngle + strafe * a.orbitDir;
+      } else if (a.type === "stalker") {
+        // Stalker weaves slightly while rushing directly
+        moveAngle = baseAngle + Math.sin(performance.now() * 0.005 + a.pulseOffset) * 0.25;
+      }
+      a.angle = moveAngle;
+      a.x += Math.cos(moveAngle) * a.speed * dt;
+      a.y += Math.sin(moveAngle) * a.speed * dt;
+    }
+
+    // Environment collision: rocks (circle vs circle)
+    for (const rock of rocks) {
+      const rx = a.x - rock.x;
+      const ry = a.y - rock.y;
+      const rDist = Math.hypot(rx, ry);
+      const minDist = a.radius + rock.r * 0.85;
+      if (rDist > 0 && rDist < minDist) {
+        const push = minDist - rDist;
+        a.x += (rx / rDist) * push;
+        a.y += (ry / rDist) * push;
+      }
+    }
+
+    // Environment collision: abandoned structure (circle vs rect)
+    const acX = Math.max(structure.x, Math.min(a.x, structure.x + structure.w));
+    const acY = Math.max(structure.y, Math.min(a.y, structure.y + structure.h));
+    const asx = a.x - acX;
+    const asy = a.y - acY;
+    const asDist = Math.hypot(asx, asy);
+    if (asDist > 0 && asDist < a.radius) {
+      const push = a.radius - asDist;
+      a.x += (asx / asDist) * push;
+      a.y += (asy / asDist) * push;
+    }
 
     // Bullet vs alien
     let destroyed = false;
@@ -774,17 +807,25 @@ function update(dt) {
       continue;
     }
 
-    // Alien vs player
+    // Alien attack with cooldown & knockback (stays alive until killed)
     if (Math.hypot(a.x - player.x, a.y - player.y) < a.radius + player.radius) {
-      player.hp -= a.damage;
-      player.hitFlash = 1;
-      spawnBurst(player.x, player.y, "#ff5c7a", 12);
-      aliens.splice(i, 1);
-      updateHud();
-      if (player.hp <= 0) {
-        endGame();
-        return;
+      if (a.attackCooldown <= 0) {
+        player.hp -= a.damage;
+        player.hitFlash = 1;
+        a.attackCooldown = 0.85;
+        spawnBurst(player.x, player.y, "#ff5c7a", 12);
+        updateHud();
+        if (player.hp <= 0) {
+          endGame();
+          return;
+        }
       }
+      // Push alien back slightly after contact so it doesn't overlap the player
+      const kx = a.x - player.x;
+      const ky = a.y - player.y;
+      const kDist = Math.hypot(kx, ky) || 1;
+      a.x += (kx / kDist) * 18;
+      a.y += (ky / kDist) * 18;
     }
   }
 
