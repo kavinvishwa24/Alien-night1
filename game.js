@@ -13,6 +13,7 @@ const healthDisplay = document.getElementById("healthDisplay");
 const healthBarFill = document.getElementById("healthBarFill");
 const waveDisplay = document.getElementById("waveDisplay");
 const enemiesDisplay = document.getElementById("enemiesDisplay");
+const ammoDisplay = document.getElementById("ammoDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 const finalScore = document.getElementById("finalScore");
@@ -50,6 +51,8 @@ const player = {
   friction: 1400,
   hp: 100,
   maxHp: 100,
+  ammo: 30,
+  maxAmmo: 30,
   angle: 0,
   isMoving: false,
   walkTime: 0,
@@ -60,6 +63,7 @@ let bullets = [];
 let aliens = [];
 let particles = [];
 let deathEffects = [];
+let pickups = [];
 const stars = createStars(110);
 const craters = createCraters(14);
 const rocks = createRocks();
@@ -218,11 +222,13 @@ function startGame() {
   player.vx = 0;
   player.vy = 0;
   player.hp = player.maxHp;
+  player.ammo = player.maxAmmo;
   player.hitFlash = 0;
   bullets = [];
   aliens = [];
   particles = [];
   deathEffects = [];
+  pickups = [];
   shootCooldown = 0;
   muzzleFlash = 0;
   gameState = "playing";
@@ -243,6 +249,8 @@ function updateHud() {
   const remaining = waveEnemiesToSpawn + aliens.length;
   scoreDisplay.textContent = `SCORE: ${score}`;
   healthDisplay.textContent = `HP: ${hp}`;
+  ammoDisplay.textContent = `AMMO: ${player.ammo}/${player.maxAmmo}`;
+  ammoDisplay.style.color = player.ammo <= 5 ? "#ff5c7a" : "#b7c9e2";
   waveDisplay.textContent = `WAVE: ${night}`;
   enemiesDisplay.textContent = waveBreakTimer > 0 ? "BREAK" : `LEFT: ${remaining}`;
 
@@ -257,6 +265,12 @@ function updateHud() {
 }
 
 function fireBullet() {
+  if (player.ammo <= 0) {
+    shootCooldown = 0.22;
+    return;
+  }
+  player.ammo -= 1;
+  updateHud();
   const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
   const speed = 600;
   bullets.push({
@@ -602,6 +616,18 @@ function update(dt) {
             life: 0.35,
             maxLife: 0.35,
           });
+          // Chance to drop useful ammo or health supplies
+          if (Math.random() < 0.38) {
+            const type = player.hp < player.maxHp * 0.65 && Math.random() < 0.55 ? "health" : "ammo";
+            pickups.push({
+              x: a.x,
+              y: a.y,
+              type,
+              radius: 12,
+              life: 16,
+              phase: Math.random() * Math.PI * 2,
+            });
+          }
           score += a.scoreValue;
           destroyed = true;
           updateHud();
@@ -625,6 +651,27 @@ function update(dt) {
         endGame();
         return;
       }
+    }
+  }
+
+  // Update & collect supply pickups (ammo / health)
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      pickups.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + p.radius + 4) {
+      if (p.type === "ammo") {
+        player.ammo = Math.min(player.maxAmmo, player.ammo + 12);
+        spawnBurst(p.x, p.y, "#ffd166", 10);
+      } else {
+        player.hp = Math.min(player.maxHp, player.hp + 25);
+        spawnBurst(p.x, p.y, "#6ef2c5", 10);
+      }
+      updateHud();
+      pickups.splice(i, 1);
     }
   }
 
@@ -1158,6 +1205,45 @@ function render(timeSec) {
     ctx.fill();
   }
   ctx.shadowBlur = 0;
+
+  // Supply pickups (glowing ammo crates & medkits)
+  for (const p of pickups) {
+    const bob = Math.sin(timeSec * 4 + p.phase) * 2.5;
+    const isAmmo = p.type === "ammo";
+    const glowColor = isAmmo ? "rgba(255, 209, 102, 0.35)" : "rgba(110, 242, 197, 0.35)";
+    const mainColor = isAmmo ? "#ffd166" : "#6ef2c5";
+
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+
+    // Aura glow
+    ctx.fillStyle = glowColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius + 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crate body
+    ctx.fillStyle = "#111a2a";
+    ctx.strokeStyle = mainColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-9, -9, 18, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Icon
+    ctx.fillStyle = mainColor;
+    if (isAmmo) {
+      ctx.fillRect(-5, -4, 3, 8);
+      ctx.fillRect(-1.5, -5, 3, 9);
+      ctx.fillRect(2, -4, 3, 8);
+    } else {
+      ctx.fillRect(-2, -5.5, 4, 11);
+      ctx.fillRect(-5.5, -2, 11, 4);
+    }
+
+    ctx.restore();
+  }
 
   // Alien death shockwave animations
   for (const d of deathEffects) {
