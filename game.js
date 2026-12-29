@@ -236,7 +236,7 @@ function fireBullet() {
 function spawnAlien() {
   const edge = Math.floor(Math.random() * 4);
   let x, y;
-  const margin = 30;
+  const margin = 34;
 
   if (edge === 0) {
     x = Math.random() * CANVAS_WIDTH;
@@ -252,12 +252,62 @@ function spawnAlien() {
     y = Math.random() * CANVAS_HEIGHT;
   }
 
+  // Choose alien type based on night progression
+  const roll = Math.random();
+  let type = "stalker";
+  if (night >= 2 && roll > 0.72) {
+    type = "brute";
+  } else if (roll > 0.42) {
+    type = "drone";
+  }
+
+  const baseStats = {
+    stalker: {
+      radius: 14,
+      hp: 20,
+      speed: 95 + night * 10,
+      damage: 15,
+      score: 10,
+      color: "#ff4c78",
+      glow: "#ff4c78",
+    },
+    drone: {
+      radius: 16,
+      hp: 30,
+      speed: 78 + night * 8,
+      damage: 18,
+      score: 15,
+      color: "#a86bff",
+      glow: "#c59bff",
+    },
+    brute: {
+      radius: 22,
+      hp: 65 + night * 5,
+      speed: 48 + night * 5,
+      damage: 28,
+      score: 25,
+      color: "#ff9b42",
+      glow: "#ffbe73",
+    },
+  };
+
+  const s = baseStats[type];
   aliens.push({
+    type,
     x,
     y,
-    radius: 15 + Math.random() * 6,
-    speed: 65 + night * 10 + Math.random() * 25,
+    radius: s.radius,
+    hp: s.hp,
+    maxHp: s.hp,
+    speed: s.speed + Math.random() * 16,
+    damage: s.damage,
+    scoreValue: s.score,
+    color: s.color,
+    glow: s.glow,
+    angle: 0,
     pulseOffset: Math.random() * Math.PI * 2,
+    hitFlash: 0,
+    orbitDir: Math.random() > 0.5 ? 1 : -1,
   });
 }
 
@@ -404,34 +454,58 @@ function update(dt) {
     }
   }
 
-  // Update aliens & collisions
+  // Update aliens & collisions (with basic per-type AI)
   for (let i = aliens.length - 1; i >= 0; i--) {
     const a = aliens[i];
-    const angle = Math.atan2(player.y - a.y, player.x - a.x);
-    a.x += Math.cos(angle) * a.speed * dt;
-    a.y += Math.sin(angle) * a.speed * dt;
+    const toPlayerX = player.x - a.x;
+    const toPlayerY = player.y - a.y;
+    const dist = Math.hypot(toPlayerX, toPlayerY) || 1;
+    const baseAngle = Math.atan2(toPlayerY, toPlayerX);
+
+    if (a.hitFlash > 0) {
+      a.hitFlash = Math.max(0, a.hitFlash - dt * 5);
+    }
+
+    let moveAngle = baseAngle;
+    if (a.type === "drone") {
+      // Drone strafes around the player while closing in
+      const strafe = dist < 170 ? 0.95 : 0.4;
+      moveAngle = baseAngle + strafe * a.orbitDir;
+    } else if (a.type === "stalker") {
+      // Stalker weaves slightly while rushing directly
+      moveAngle = baseAngle + Math.sin(performance.now() * 0.005 + a.pulseOffset) * 0.25;
+    }
+
+    a.angle = moveAngle;
+    a.x += Math.cos(moveAngle) * a.speed * dt;
+    a.y += Math.sin(moveAngle) * a.speed * dt;
 
     // Bullet vs alien
-    let hit = false;
+    let destroyed = false;
     for (let j = bullets.length - 1; j >= 0; j--) {
       const b = bullets[j];
       if (Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius) {
         bullets.splice(j, 1);
-        spawnBurst(a.x, a.y, "#6ef2c5", 10);
-        score += 10;
-        hit = true;
+        a.hp -= 10;
+        a.hitFlash = 1;
+        spawnBurst(b.x, b.y, a.glow, 4);
+        if (a.hp <= 0) {
+          spawnBurst(a.x, a.y, a.color, 12);
+          score += a.scoreValue;
+          destroyed = true;
+          updateHud();
+        }
         break;
       }
     }
-    if (hit) {
+    if (destroyed) {
       aliens.splice(i, 1);
-      updateHud();
       continue;
     }
 
     // Alien vs player
     if (Math.hypot(a.x - player.x, a.y - player.y) < a.radius + player.radius) {
-      player.hp -= 20;
+      player.hp -= a.damage;
       player.hitFlash = 1;
       spawnBurst(player.x, player.y, "#ff5c7a", 12);
       aliens.splice(i, 1);
@@ -791,6 +865,134 @@ function drawHumanSurvivor(timeSec) {
   ctx.restore();
 }
 
+function drawAlien(a, timeSec) {
+  const pulse = 1 + 0.08 * Math.sin(timeSec * 5 + a.pulseOffset);
+
+  ctx.save();
+  ctx.translate(a.x, a.y);
+
+  // Outer bioluminescent aura so aliens pop clearly against the dark terrain
+  ctx.fillStyle = a.glow + "33";
+  ctx.beginPath();
+  ctx.arc(0, 0, a.radius + 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.rotate(a.angle);
+  ctx.scale(pulse, pulse);
+
+  const bodyColor = a.hitFlash > 0 ? "#ffffff" : a.color;
+
+  if (a.type === "stalker") {
+    // Scuttling legs
+    const legSwing = Math.sin(timeSec * 14 + a.pulseOffset) * 4;
+    ctx.strokeStyle = "#ff85a3";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -10);
+    ctx.lineTo(-10 + legSwing, -17);
+    ctx.moveTo(-4, 10);
+    ctx.lineTo(-10 - legSwing, 17);
+    ctx.moveTo(4, -9);
+    ctx.lineTo(12 - legSwing, -15);
+    ctx.moveTo(4, 9);
+    ctx.lineTo(12 + legSwing, 15);
+    ctx.stroke();
+
+    // Sleek predator body
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, a.radius, a.radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing eyes
+    ctx.fillStyle = "#fff1a8";
+    ctx.beginPath();
+    ctx.arc(6, -4, 2.6, 0, Math.PI * 2);
+    ctx.arc(6, 4, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (a.type === "drone") {
+    // Orbiting hover ring
+    ctx.strokeStyle = "#d4b5ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, a.radius + 3, timeSec * 3, timeSec * 3 + Math.PI * 1.3);
+    ctx.stroke();
+
+    // Trailing tentacles
+    const wag = Math.sin(timeSec * 9 + a.pulseOffset) * 4;
+    ctx.strokeStyle = "#9d63ff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-a.radius + 4, -5);
+    ctx.quadraticCurveTo(-a.radius - 6, -5 + wag, -a.radius - 12, -2 - wag);
+    ctx.moveTo(-a.radius + 4, 5);
+    ctx.quadraticCurveTo(-a.radius - 6, 5 - wag, -a.radius - 12, 2 + wag);
+    ctx.stroke();
+
+    // Bio-dome body
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, a.radius * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright single cyclops eye
+    ctx.fillStyle = "#7afcff";
+    ctx.beginPath();
+    ctx.arc(5, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#080b12";
+    ctx.beginPath();
+    ctx.arc(6.2, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Brute: heavy armored carapace + horns + stomping sway
+    ctx.fillStyle = "#5c2b12";
+    ctx.beginPath();
+    ctx.moveTo(8, -12);
+    ctx.lineTo(24, -18);
+    ctx.lineTo(14, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(8, 12);
+    ctx.lineTo(24, 18);
+    ctx.lineTo(14, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = bodyColor;
+    ctx.strokeStyle = "#ffd18c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, a.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing angry eyes
+    ctx.fillStyle = "#fff5cc";
+    ctx.beginPath();
+    ctx.arc(9, -6, 3.2, 0, Math.PI * 2);
+    ctx.arc(9, 6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Compact health bar when damaged
+  if (a.hp < a.maxHp) {
+    const barW = a.radius * 1.9;
+    const barH = 4;
+    const ratio = Math.max(0, a.hp / a.maxHp);
+    ctx.fillStyle = "rgba(5, 8, 16, 0.85)";
+    ctx.fillRect(-barW / 2, -a.radius - 11, barW, barH);
+    ctx.fillStyle = a.color;
+    ctx.fillRect(-barW / 2 + 1, -a.radius - 10, (barW - 2) * ratio, barH - 2);
+  }
+
+  ctx.restore();
+}
+
 // --- Render Step ---
 function render(timeSec) {
   drawAlienGround();
@@ -829,28 +1031,7 @@ function render(timeSec) {
 
   // Aliens
   for (const a of aliens) {
-    const pulse = 1 + 0.08 * Math.sin(timeSec * 5 + a.pulseOffset);
-    ctx.save();
-    ctx.translate(a.x, a.y);
-    ctx.scale(pulse, pulse);
-
-    ctx.fillStyle = "rgba(255, 76, 120, 0.22)";
-    ctx.beginPath();
-    ctx.arc(0, 0, a.radius + 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#ff4c78";
-    ctx.beginPath();
-    ctx.arc(0, 0, a.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#080b12";
-    ctx.beginPath();
-    ctx.arc(-5, -3, 3, 0, Math.PI * 2);
-    ctx.arc(5, -3, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
+    drawAlien(a, timeSec);
   }
 
   // Main human survivor character
