@@ -32,11 +32,14 @@ const mouse = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 };
 const player = {
   x: CANVAS_WIDTH / 2,
   y: CANVAS_HEIGHT / 2,
-  radius: 14,
+  radius: 15,
   speed: 240,
   hp: 100,
   maxHp: 100,
   angle: 0,
+  isMoving: false,
+  walkTime: 0,
+  hitFlash: 0,
 };
 
 let bullets = [];
@@ -287,10 +290,41 @@ function update(dt) {
   if (keys["a"] || keys["arrowleft"]) dx -= 1;
   if (keys["d"] || keys["arrowright"]) dx += 1;
 
-  if (dx !== 0 || dy !== 0) {
+  player.isMoving = dx !== 0 || dy !== 0;
+  if (player.isMoving) {
     const len = Math.hypot(dx, dy);
     player.x += (dx / len) * player.speed * dt;
     player.y += (dy / len) * player.speed * dt;
+    player.walkTime += dt * 11;
+  }
+
+  if (player.hitFlash > 0) {
+    player.hitFlash = Math.max(0, player.hitFlash - dt * 3);
+  }
+
+  // Resolve collision with rocks (circle vs circle)
+  for (const rock of rocks) {
+    const rx = player.x - rock.x;
+    const ry = player.y - rock.y;
+    const dist = Math.hypot(rx, ry);
+    const minDist = player.radius + rock.r * 0.85;
+    if (dist > 0 && dist < minDist) {
+      const push = minDist - dist;
+      player.x += (rx / dist) * push;
+      player.y += (ry / dist) * push;
+    }
+  }
+
+  // Resolve collision with abandoned structure (circle vs rect)
+  const closestX = Math.max(structure.x, Math.min(player.x, structure.x + structure.w));
+  const closestY = Math.max(structure.y, Math.min(player.y, structure.y + structure.h));
+  const sx = player.x - closestX;
+  const sy = player.y - closestY;
+  const sDist = Math.hypot(sx, sy);
+  if (sDist > 0 && sDist < player.radius) {
+    const push = player.radius - sDist;
+    player.x += (sx / sDist) * push;
+    player.y += (sy / sDist) * push;
   }
 
   // Keep player inside canvas bounds
@@ -352,6 +386,7 @@ function update(dt) {
     // Alien vs player
     if (Math.hypot(a.x - player.x, a.y - player.y) < a.radius + player.radius) {
       player.hp -= 20;
+      player.hitFlash = 1;
       spawnBurst(player.x, player.y, "#ff5c7a", 12);
       aliens.splice(i, 1);
       updateHud();
@@ -615,6 +650,101 @@ function drawAtmosphere(timeSec) {
   ctx.globalAlpha = 1;
 }
 
+function drawHumanSurvivor(timeSec) {
+  const walkSwing = player.isMoving ? Math.sin(player.walkTime) : 0;
+  const bob = player.isMoving ? Math.abs(Math.sin(player.walkTime)) * 2.2 : Math.sin(timeSec * 3) * 0.8;
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+  ctx.beginPath();
+  ctx.ellipse(0, 7, 15, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotate survivor toward aim direction
+  ctx.save();
+  ctx.rotate(player.angle);
+  ctx.translate(0, -bob * 0.35);
+
+  // Striding boots / legs
+  const leftFootX = walkSwing * 7;
+  const rightFootX = -walkSwing * 7;
+  ctx.fillStyle = "#2b3648";
+  ctx.beginPath();
+  ctx.ellipse(leftFootX, -7, 5.5, 3.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(rightFootX, 7, 5.5, 3.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Survival backpack
+  ctx.fillStyle = "#3a4961";
+  ctx.strokeStyle = "#1c2533";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-15, -9, 9, 18, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Torso / armored jacket
+  ctx.fillStyle = player.hitFlash > 0 ? "#ff6b81" : "#4a6fa5";
+  ctx.beginPath();
+  ctx.ellipse(-2, 0, 10, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shoulder pads
+  ctx.fillStyle = "#2c3e58";
+  ctx.beginPath();
+  ctx.arc(-2, -10.5, 4.5, 0, Math.PI * 2);
+  ctx.arc(-2, 10.5, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arms reaching forward to hold plasma blaster
+  ctx.strokeStyle = "#3d5a80";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(12, -3);
+  ctx.moveTo(0, 10);
+  ctx.lineTo(11, 3);
+  ctx.stroke();
+
+  // Plasma blaster
+  ctx.fillStyle = "#c9d6e8";
+  ctx.fillRect(8, -2.8, 15, 5.6);
+  ctx.fillStyle = "#6ef2c5";
+  ctx.fillRect(19, -1.6, 5, 3.2);
+
+  // Helmet / head
+  ctx.fillStyle = player.hitFlash > 0 ? "#ffc2cb" : "#dce6f2";
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing tactical visor
+  ctx.fillStyle = "#6ef2c5";
+  ctx.shadowColor = "#6ef2c5";
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.arc(4.2, 0, 3.4, -Math.PI * 0.48, Math.PI * 0.48);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+
+  // Overhead compact health bar
+  const barW = 36;
+  const barH = 5;
+  const hpRatio = Math.max(0, player.hp / player.maxHp);
+  ctx.fillStyle = "rgba(5, 8, 16, 0.85)";
+  ctx.fillRect(-barW / 2, -26, barW, barH);
+  ctx.fillStyle = hpRatio > 0.5 ? "#6ef2c5" : hpRatio > 0.25 ? "#ffd166" : "#ff5c7a";
+  ctx.fillRect(-barW / 2 + 1, -25, (barW - 2) * hpRatio, barH - 2);
+
+  ctx.restore();
+}
+
 // --- Render Step ---
 function render(timeSec) {
   drawAlienGround();
@@ -677,22 +807,8 @@ function render(timeSec) {
     ctx.restore();
   }
 
-  // Player
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(player.angle);
-
-  ctx.fillStyle = "#6ef2c5";
-  ctx.shadowColor = "#6ef2c5";
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-
-  ctx.fillStyle = "#d7fff1";
-  ctx.fillRect(6, -3, 14, 6);
-  ctx.restore();
+  // Main human survivor character
+  drawHumanSurvivor(timeSec);
 
   // Particles
   for (const p of particles) {
