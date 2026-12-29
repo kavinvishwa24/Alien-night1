@@ -34,6 +34,7 @@ let spawnTimer = 0;
 let waveBannerTimer = 0;
 let waveEnemiesToSpawn = 4; // Easy Wave 1 tutorial quota
 let waveBreakTimer = 0;
+let waveDropsRemaining = 3; // Strict supply drop limit per wave (Wave 2+)
 const WAVE_BREAK_DURATION = 4.0; // Seconds break between waves
 const REQUIRED_WAVES = 3;
 let extractionActive = false;
@@ -242,6 +243,8 @@ function startGame() {
   waveBannerTimer = 2.2;
   waveEnemiesToSpawn = 4;
   waveBreakTimer = 0;
+  waveDropsRemaining = 4;
+  player.maxAmmo = 30;
   extractionActive = false;
   extractionTimer = 25;
   powerSwitch.active = false;
@@ -609,6 +612,12 @@ function update(dt) {
       waveBreakTimer = 0;
       night += 1;
       waveEnemiesToSpawn = 5 + night * 3;
+      // Strict ammunition & supply limits starting in Level 2+
+      if (night >= 2) {
+        player.maxAmmo = 20;
+        player.ammo = Math.min(player.ammo, player.maxAmmo);
+        waveDropsRemaining = 3;
+      }
       spawnTimer = 0;
       waveBannerTimer = 2.2;
       updateHud();
@@ -739,8 +748,10 @@ function update(dt) {
             life: 0.35,
             maxLife: 0.35,
           });
-          // Chance to drop useful ammo or health supplies
-          if (Math.random() < 0.38) {
+          // Strict supply limit: only drop if wave still has allowed drops left
+          const dropChance = night >= 2 ? 0.3 : 0.45;
+          if (waveDropsRemaining > 0 && Math.random() < dropChance) {
+            waveDropsRemaining -= 1;
             const type = player.hp < player.maxHp * 0.65 && Math.random() < 0.55 ? "health" : "ammo";
             pickups.push({
               x: a.x,
@@ -787,10 +798,12 @@ function update(dt) {
     }
     if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + p.radius + 4) {
       if (p.type === "ammo") {
-        player.ammo = Math.min(player.maxAmmo, player.ammo + 12);
+        const amount = night >= 2 ? 8 : 12;
+        player.ammo = Math.min(player.maxAmmo, player.ammo + amount);
         spawnBurst(p.x, p.y, "#ffd166", 10);
       } else {
-        player.hp = Math.min(player.maxHp, player.hp + 25);
+        const heal = night >= 2 ? 20 : 25;
+        player.hp = Math.min(player.maxHp, player.hp + heal);
         spawnBurst(p.x, p.y, "#6ef2c5", 10);
       }
       updateHud();
