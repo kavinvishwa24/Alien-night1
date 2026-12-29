@@ -39,14 +39,16 @@ const REQUIRED_WAVES = 3;
 let extractionActive = false;
 let extractionTimer = 25;
 const extractionZone = { x: 805, y: 210, radius: 46 };
-// Interactive environmental switch (activates outpost floodlight + EMP defense pulse)
+// Interactive environmental switch (toggles outpost floodlight + light barrier)
 const powerSwitch = {
   x: 345,
   y: 252,
   radius: 18,
   active: false,
+  toggleCooldown: 0,
   pulseCooldown: 0,
   promptVisible: false,
+  barrier: { x1: 365, y1: 120, x2: 365, y2: 260 },
 };
 const tutorial = {
   moved: false,
@@ -243,6 +245,7 @@ function startGame() {
   extractionActive = false;
   extractionTimer = 25;
   powerSwitch.active = false;
+  powerSwitch.toggleCooldown = 0;
   powerSwitch.pulseCooldown = 0;
   powerSwitch.promptVisible = false;
   tutorial.moved = false;
@@ -448,38 +451,45 @@ function update(dt) {
 
   if (gameState !== "playing") return;
 
-  // Interactive outpost power switch (available from Wave 2+)
+  // Interactive outpost power switch (toggleable ON/OFF from Wave 2+)
   if (night >= 2) {
+    if (powerSwitch.toggleCooldown > 0) {
+      powerSwitch.toggleCooldown = Math.max(0, powerSwitch.toggleCooldown - dt);
+    }
     const distToSwitch = Math.hypot(player.x - powerSwitch.x, player.y - powerSwitch.y);
-    powerSwitch.promptVisible = !powerSwitch.active && distToSwitch < 75;
-    if (!powerSwitch.active && distToSwitch < 52 && keys["e"]) {
-      powerSwitch.active = true;
-      powerSwitch.promptVisible = false;
-      spawnBurst(powerSwitch.x, powerSwitch.y, "#7afcff", 18);
-      deathEffects.push({
-        x: powerSwitch.x,
-        y: powerSwitch.y,
-        radius: 18,
-        maxRadius: 210,
-        color: "#7afcff",
-        life: 0.55,
-        maxLife: 0.55,
-      });
-      // EMP shockwave damages nearby aliens
-      for (const a of aliens) {
-        if (Math.hypot(a.x - powerSwitch.x, a.y - powerSwitch.y) < 210) {
-          a.hp -= 25;
-          a.hitFlash = 1;
-        }
+    powerSwitch.promptVisible = distToSwitch < 75;
+    if (distToSwitch < 52 && keys["e"] && powerSwitch.toggleCooldown <= 0) {
+      powerSwitch.active = !powerSwitch.active;
+      powerSwitch.toggleCooldown = 0.45;
+      spawnBurst(powerSwitch.x, powerSwitch.y, powerSwitch.active ? "#7afcff" : "#ffd166", 14);
+      if (powerSwitch.active) {
+        deathEffects.push({
+          x: powerSwitch.x,
+          y: powerSwitch.y,
+          radius: 18,
+          maxRadius: 195,
+          color: "#7afcff",
+          life: 0.45,
+          maxLife: 0.45,
+        });
       }
     }
     if (powerSwitch.active) {
       powerSwitch.pulseCooldown -= dt;
+      const b = powerSwitch.barrier;
       if (powerSwitch.pulseCooldown <= 0) {
-        powerSwitch.pulseCooldown = 1.2;
+        powerSwitch.pulseCooldown = 0.35;
         for (const a of aliens) {
+          // Slow aliens in the floodlight zone
           if (Math.hypot(a.x - powerSwitch.x, a.y - powerSwitch.y) < 165) {
-            a.speed = Math.max(36, a.speed * 0.92);
+            a.speed = Math.max(36, a.speed * 0.96);
+          }
+          // Light barrier hazard damages & knocks back aliens touching the beam
+          if (Math.abs(a.x - b.x1) < a.radius + 8 && a.y >= b.y1 - 8 && a.y <= b.y2 + 8) {
+            a.hp -= 12;
+            a.hitFlash = 1;
+            a.x += a.x < b.x1 ? -14 : 14;
+            spawnBurst(a.x, a.y, "#7afcff", 6);
           }
         }
       }
@@ -1299,7 +1309,33 @@ function render(timeSec) {
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, 185, 0, Math.PI * 2);
       ctx.fill();
+
+      // Active crackling light barrier between pylons
+      const b = sw.barrier;
+      ctx.save();
+      ctx.strokeStyle = "#7afcff";
+      ctx.shadowColor = "#7afcff";
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4 + Math.sin(timeSec * 18) * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
     }
+
+    // Barrier pylons (always visible)
+    const b = sw.barrier;
+    ctx.fillStyle = "#2b3c56";
+    ctx.beginPath();
+    ctx.arc(b.x1, b.y1, 6, 0, Math.PI * 2);
+    ctx.arc(b.x2, b.y2, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = sw.active ? "#7afcff" : "#ff5c7a";
+    ctx.beginPath();
+    ctx.arc(b.x1, b.y1, 2.5, 0, Math.PI * 2);
+    ctx.arc(b.x2, b.y2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
 
     // Switch console body
     ctx.fillStyle = "#162235";
@@ -1319,8 +1355,8 @@ function render(timeSec) {
     if (sw.promptVisible) {
       ctx.textAlign = "center";
       ctx.font = "700 12px 'Segoe UI', Tahoma, sans-serif";
-      ctx.fillStyle = "#ffd166";
-      ctx.fillText("[E] ACTIVATE OUTPOST POWER", sw.x, sw.y - 22);
+      ctx.fillStyle = sw.active ? "#7afcff" : "#ffd166";
+      ctx.fillText(sw.active ? "[E] BARRIER OFF" : "[E] BARRIER ON", sw.x, sw.y - 22);
     }
     ctx.restore();
   }
