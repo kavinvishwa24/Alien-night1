@@ -16,21 +16,34 @@ const enemiesDisplay = document.getElementById("enemiesDisplay");
 const ammoDisplay = document.getElementById("ammoDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
+const gameOverTitle = document.getElementById("gameOverTitle");
+const winOverlay = document.getElementById("winOverlay");
+const winScore = document.getElementById("winScore");
 const finalScore = document.getElementById("finalScore");
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
+const winRestartBtn = document.getElementById("winRestartBtn");
 
 // --- Game State ---
-let gameState = "menu"; // "menu" | "playing" | "gameover"
+let gameState = "menu"; // "menu" | "playing" | "gameover" | "win"
 let lastTime = 0;
 let score = 0;
 let night = 1;
 let survivalTime = 0;
 let spawnTimer = 0;
 let waveBannerTimer = 0;
-let waveEnemiesToSpawn = 6;
+let waveEnemiesToSpawn = 4; // Easy Wave 1 tutorial quota
 let waveBreakTimer = 0;
 const WAVE_BREAK_DURATION = 4.0; // Seconds break between waves
+const REQUIRED_WAVES = 3;
+let extractionActive = false;
+let extractionTimer = 25;
+const extractionZone = { x: 805, y: 210, radius: 46 };
+const tutorial = {
+  moved: false,
+  shot: false,
+  defeatedAlien: false,
+};
 
 // --- Input State ---
 const keys = {};
@@ -207,6 +220,7 @@ window.addEventListener("mouseup", () => {
 
 startBtn.addEventListener("click", startGame);
 restartBtn.addEventListener("click", startGame);
+winRestartBtn.addEventListener("click", startGame);
 
 // --- Core Controls ---
 function startGame() {
@@ -215,8 +229,13 @@ function startGame() {
   survivalTime = 0;
   spawnTimer = 0;
   waveBannerTimer = 2.2;
-  waveEnemiesToSpawn = 6;
+  waveEnemiesToSpawn = 4;
   waveBreakTimer = 0;
+  extractionActive = false;
+  extractionTimer = 25;
+  tutorial.moved = false;
+  tutorial.shot = false;
+  tutorial.defeatedAlien = false;
   player.x = CANVAS_WIDTH / 2;
   player.y = CANVAS_HEIGHT / 2;
   player.vx = 0;
@@ -234,13 +253,22 @@ function startGame() {
   gameState = "playing";
   startOverlay.classList.add("hidden");
   gameOverOverlay.classList.add("hidden");
+  winOverlay.classList.add("hidden");
+  gameOverTitle.textContent = "YOU FELL TO THE NIGHT";
   updateHud();
 }
 
-function endGame() {
+function endGame(reason = "YOU FELL TO THE NIGHT") {
   gameState = "gameover";
-  finalScore.textContent = `Score: ${score}  |  Night Reached: ${night}`;
+  gameOverTitle.textContent = reason;
+  finalScore.textContent = `Score: ${score}  |  Wave Reached: ${night}`;
   gameOverOverlay.classList.remove("hidden");
+}
+
+function winGame() {
+  gameState = "win";
+  winScore.textContent = `Score: ${score}  |  Time: ${Math.ceil(survivalTime)}s  |  HP Left: ${Math.max(0, Math.ceil(player.hp))}`;
+  winOverlay.classList.remove("hidden");
 }
 
 function updateHud() {
@@ -270,6 +298,7 @@ function fireBullet() {
     return;
   }
   player.ammo -= 1;
+  tutorial.shot = true;
   updateHud();
   const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
   const speed = 600;
@@ -307,21 +336,23 @@ function spawnAlien() {
     y = Math.random() * CANVAS_HEIGHT;
   }
 
-  // Choose alien type based on night progression
+  // Wave 1 tutorial: only spawn slower, beginner-friendly Stalkers
   const roll = Math.random();
   let type = "stalker";
-  if (night >= 2 && roll > 0.72) {
-    type = "brute";
-  } else if (roll > 0.42) {
-    type = "drone";
+  if (night >= 2) {
+    if (roll > 0.72) {
+      type = "brute";
+    } else if (roll > 0.42) {
+      type = "drone";
+    }
   }
 
   const baseStats = {
     stalker: {
       radius: 14,
-      hp: 20,
-      speed: 95 + night * 10,
-      damage: 15,
+      hp: night === 1 ? 10 : 20,
+      speed: night === 1 ? 62 : 95 + night * 10,
+      damage: night === 1 ? 10 : 15,
       score: 10,
       color: "#ff4c78",
       glow: "#ff4c78",
@@ -446,6 +477,7 @@ function update(dt) {
   const speedNow = Math.hypot(player.vx, player.vy);
   player.isMoving = speedNow > 12;
   if (player.isMoving) {
+    tutorial.moved = true;
     player.walkTime += dt * (6 + (speedNow / player.speed) * 6);
   }
 
@@ -489,7 +521,27 @@ function update(dt) {
     waveBannerTimer = Math.max(0, waveBannerTimer - dt);
   }
 
-  if (waveBreakTimer > 0) {
+  if (extractionActive) {
+    extractionTimer -= dt;
+    if (extractionTimer <= 0) {
+      endGame("EXTRACTION MISSED");
+      return;
+    }
+    // Check if player safely reached the extraction zone
+    if (
+      Math.hypot(player.x - extractionZone.x, player.y - extractionZone.y) <
+      extractionZone.radius
+    ) {
+      winGame();
+      return;
+    }
+    // Light pressure: occasional alien spawns during extraction
+    spawnTimer += dt;
+    if (spawnTimer >= 2.2 && aliens.length < 6) {
+      spawnTimer = 0;
+      spawnAlien();
+    }
+  } else if (waveBreakTimer > 0) {
     waveBreakTimer -= dt;
     if (waveBreakTimer <= 0) {
       waveBreakTimer = 0;
@@ -512,9 +564,17 @@ function update(dt) {
       updateHud();
     }
   } else if (aliens.length === 0) {
-    // All aliens in this wave defeated -> start short break
-    waveBreakTimer = WAVE_BREAK_DURATION;
-    updateHud();
+    if (night >= REQUIRED_WAVES) {
+      // Required waves complete -> start extraction countdown!
+      extractionActive = true;
+      extractionTimer = 25;
+      spawnTimer = 0;
+      updateHud();
+    } else {
+      // All aliens in this wave defeated -> start short break
+      waveBreakTimer = WAVE_BREAK_DURATION;
+      updateHud();
+    }
   }
 
   // Shooting cooldown & hold-to-fire (Mouse or Space)
@@ -606,6 +666,7 @@ function update(dt) {
         a.hitFlash = 1;
         spawnBurst(b.x, b.y, a.glow, 4);
         if (a.hp <= 0) {
+          tutorial.defeatedAlien = true;
           spawnBurst(a.x, a.y, a.color, 16);
           deathEffects.push({
             x: a.x,
@@ -1298,8 +1359,47 @@ function render(timeSec) {
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Wave banner / inter-wave break countdown
-  if (gameState === "playing" && waveBreakTimer > 0) {
+  // Wave banner / extraction objective & zone
+  if (gameState === "playing" && extractionActive) {
+    const { x, y, radius } = extractionZone;
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 5);
+
+    // Glowing landing pad on the alien ground
+    ctx.save();
+    const padGlow = ctx.createRadialGradient(x, y, 8, x, y, radius + 30);
+    padGlow.addColorStop(0, `rgba(110, 242, 197, ${0.42 + pulse * 0.2})`);
+    padGlow.addColorStop(1, "rgba(110, 242, 197, 0)");
+    ctx.fillStyle = padGlow;
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#6ef2c5";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * (0.75 + pulse * 0.18), 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "700 12px 'Segoe UI', Tahoma, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#eafff7";
+    ctx.fillText("EXTRACT", x, y + 4);
+    ctx.restore();
+
+    // Top countdown banner
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "700 28px 'Segoe UI', Tahoma, sans-serif";
+    ctx.fillStyle = extractionTimer <= 8 ? "#ff5c7a" : "#6ef2c5";
+    ctx.shadowColor = extractionTimer <= 8 ? "#ff5c7a" : "#6ef2c5";
+    ctx.shadowBlur = 14;
+    ctx.fillText(`EXTRACTION: ${Math.ceil(extractionTimer)}s`, CANVAS_WIDTH / 2, 56);
+    ctx.shadowBlur = 0;
+    ctx.font = "600 13px 'Segoe UI', Tahoma, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("OBJECTIVE: REACH THE GLOWING EXTRACT ZONE!", CANVAS_WIDTH / 2, 78);
+    ctx.restore();
+  } else if (gameState === "playing" && waveBreakTimer > 0) {
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "700 30px 'Segoe UI', Tahoma, sans-serif";
@@ -1326,6 +1426,39 @@ function render(timeSec) {
     ctx.font = "500 13px 'Segoe UI', Tahoma, sans-serif";
     ctx.fillStyle = "#c9d9f0";
     ctx.fillText(`${waveEnemiesToSpawn + aliens.length} ALIENS INCOMING`, CANVAS_WIDTH / 2, 96);
+    ctx.restore();
+  }
+
+  // Guided tutorial overlay during Wave 1
+  if (gameState === "playing" && night === 1 && waveBreakTimer <= 0) {
+    const steps = [
+      { done: tutorial.moved, text: "MOVE: WASD / Arrow Keys" },
+      { done: tutorial.shot, text: "SHOOT: Click or Space" },
+      { done: tutorial.defeatedAlien, text: "DEFEAT ALIENS & Watch HP / Drops" },
+    ];
+    const boxW = 300;
+    const boxH = 82;
+    const boxX = (CANVAS_WIDTH - boxW) / 2;
+    const boxY = CANVAS_HEIGHT - boxH - 14;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(5, 10, 20, 0.78)";
+    ctx.strokeStyle = "rgba(110, 242, 197, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "600 12px 'Segoe UI', Tahoma, sans-serif";
+    ctx.textAlign = "left";
+    steps.forEach((step, idx) => {
+      const y = boxY + 24 + idx * 22;
+      ctx.fillStyle = step.done ? "#6ef2c5" : "#ffd166";
+      ctx.fillText(step.done ? "✓" : "○", boxX + 16, y);
+      ctx.fillStyle = step.done ? "rgba(183, 201, 226, 0.65)" : "#e4eefa";
+      ctx.fillText(step.text, boxX + 36, y);
+    });
     ctx.restore();
   }
 }
