@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alien Night</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="game-header">
+      <h1 class="game-title">ALIEN NIGHT</h1>
+      <div class="hud">
+        <span id="scoreDisplay">SCORE: 0</span>
+        <div class="health-hud">
+          <span id="healthDisplay">HP: 100</span>
+          <div class="health-bar-track">
+            <div id="healthBarFill" class="health-bar-fill"></div>
+          </div>
+        </div>
+        <span id="ammoDisplay">AMMO: 30/30</span>
+        <span id="timerDisplay">TIME: 00:00</span>
+        <span id="waveDisplay">WAVE: 1</span>
+        <span id="enemiesDisplay">LEFT: 4</span>
+      </div>
+    </header>
+
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <h2>ALIEN NIGHT</h2>
+        <p>Survive the darkness. Move with <strong>WASD / Arrow Keys</strong> and click to shine your plasma beam.</p>
+        <button id="startBtn" class="btn">START SURVIVAL</button>
+      </div>
+
+      <div id="gameOverOverlay" class="overlay hidden">
+        <h2 id="gameOverTitle">YOU FELL TO THE NIGHT</h2>
+        <p id="finalScore">Score: 0</p>
+        <div class="overlay-actions">
+          <button id="restartBtn" class="btn">PLAY AGAIN</button>
+          <button id="gameOverMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+
+      <div id="winOverlay" class="overlay hidden">
+        <h2>EXTRACTION COMPLETE</h2>
+        <p id="winScore">You survived Alien Night!</p>
+        <div class="overlay-actions">
+          <button id="winRestartBtn" class="btn">PLAY AGAIN</button>
+          <button id="winMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="game-footer">
+      <span>WASD / Arrows: Move</span>
+      <span>Mouse: Aim</span>
+      <span>Click: Fire</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

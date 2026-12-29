@@ -163,6 +163,88 @@ body {
   box-shadow: none;
 }
 
+/* --- Front Page Styles --- */
+.front-body {
+  background:
+    radial-gradient(circle at 75% 20%, rgba(110, 165, 255, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 20% 80%, rgba(110, 242, 197, 0.1) 0%, transparent 45%),
+    radial-gradient(circle at top, #0d1528 0%, #05080f 65%, #020307 100%);
+}
+
+.front-card {
+  width: min(92vw, 560px);
+  padding: 44px 36px;
+  border-radius: 14px;
+  border: 1.5px solid #1f344d;
+  background: rgba(7, 12, 22, 0.88);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.8),
+    0 0 36px rgba(110, 242, 197, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+}
+
+.front-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #ffd166;
+}
+
+.front-title {
+  font-size: clamp(2.2rem, 6vw, 3.2rem);
+  letter-spacing: 0.24em;
+  color: #6ef2c5;
+  text-shadow: 0 0 24px rgba(110, 242, 197, 0.55);
+}
+
+.front-desc {
+  color: #b7c9e2;
+  line-height: 1.6;
+  max-width: 440px;
+  font-size: 0.98rem;
+}
+
+.front-controls {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.front-controls div {
+  background: rgba(16, 26, 44, 0.85);
+  border: 1px solid #243954;
+  border-radius: 8px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.front-controls strong {
+  font-size: 0.78rem;
+  color: #6ef2c5;
+}
+
+.front-controls span {
+  font-size: 0.74rem;
+  color: #8fa6c4;
+}
+
+.front-start-btn {
+  text-decoration: none;
+  display: inline-block;
+  padding: 14px 40px;
+  font-size: 1rem;
+  margin-top: 6px;
+}
+
 .game-footer {
   display: flex;
   gap: 24px;

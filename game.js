@@ -426,10 +426,7 @@ function winGame() {
 }
 
 function returnToMenu() {
-  gameState = "menu";
-  gameOverOverlay.classList.add("hidden");
-  winOverlay.classList.add("hidden");
-  startOverlay.classList.remove("hidden");
+  window.location.href = "index.html";
 }
 
 function formatTime(totalSeconds) {
